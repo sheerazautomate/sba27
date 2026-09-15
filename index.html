@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PECTAA Login Generator — District Layyah</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+<style>
+  :root{
+    --bg-1:#0a0e1c;
+    --bg-2:#141233;
+    --card:rgba(255,255,255,0.04);
+    --card-border:rgba(255,255,255,0.09);
+    --text:#eef0f7;
+    --text-dim:#8891ab;
+    --grad-a:#7c5cff;
+    --grad-b:#22d3c8;
+    --warn-bg:rgba(255,183,77,0.12);
+    --warn-border:rgba(255,183,77,0.4);
+    --warn-text:#ffcb7d;
+    --good:#22d3ac;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(1100px 600px at 15% -10%, rgba(124,92,255,0.25), transparent 60%),
+      radial-gradient(900px 500px at 90% 10%, rgba(34,211,200,0.18), transparent 55%),
+      var(--bg-1);
+    color:var(--text);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:44px 18px 60px;
+  }
+  .wrap{width:100%;max-width:440px;}
+
+  .reveal{opacity:0;}
+
+  .banner{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:var(--warn-bg);
+    border:1px solid var(--warn-border);
+    color:var(--warn-text);
+    font-size:13px;
+    font-weight:600;
+    padding:10px 14px;
+    border-radius:10px;
+    margin-bottom:22px;
+  }
+  .banner svg{flex:0 0 auto;}
+
+  h1{
+    font-size:26px;
+    font-weight:750;
+    letter-spacing:-0.015em;
+    margin:0 0 6px 0;
+    background:linear-gradient(100deg, #ffffff 30%, var(--grad-b));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  .sub{
+    color:var(--text-dim);
+    font-size:14px;
+    margin:0 0 26px 0;
+    max-width:40ch;
+  }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--card-border);
+    backdrop-filter:blur(14px);
+    border-radius:18px;
+    padding:26px;
+    margin-bottom:18px;
+    box-shadow:0 20px 50px -25px rgba(0,0,0,0.6);
+  }
+
+  label{
+    display:block;
+    font-size:12.5px;
+    font-weight:600;
+    color:var(--text-dim);
+    margin-bottom:7px;
+    letter-spacing:0.01em;
+  }
+  .field{margin-bottom:18px;}
+
+  input[type=text], select{
+    width:100%;
+    background:rgba(0,0,0,0.28);
+    border:1px solid var(--card-border);
+    color:var(--text);
+    padding:13px 14px;
+    border-radius:10px;
+    font-size:15px;
+    font-family:'JetBrains Mono','SF Mono',Consolas,monospace;
+    outline:none;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  input[type=text]:focus, select:focus{
+    border-color:var(--grad-b);
+    box-shadow:0 0 0 3px rgba(34,211,200,0.15);
+  }
+  select{
+    font-family:inherit;
+    appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,var(--text-dim) 50%),linear-gradient(135deg,var(--text-dim) 50%,transparent 50%);
+    background-position:calc(100% - 18px) center, calc(100% - 13px) center;
+    background-size:5px 5px,5px 5px;
+    background-repeat:no-repeat;
+  }
+  .hint{font-size:12px;color:var(--text-dim);margin-top:6px;}
+
+  button{
+    font-family:inherit;
+    cursor:pointer;
+    border:none;
+    border-radius:11px;
+    font-size:14.5px;
+    font-weight:700;
+    padding:14px 16px;
+    width:100%;
+  }
+  .btn-primary{
+    background:linear-gradient(100deg, var(--grad-a), var(--grad-b));
+    color:#0a0e1c;
+    letter-spacing:0.01em;
+  }
+  .btn-primary:active{transform:translateY(1px);}
+  .btn-primary:disabled{opacity:0.6;cursor:default;}
+
+  .error{
+    color:#ff8a80;
+    font-size:13px;
+    margin-top:10px;
+    display:none;
+  }
+
+  .results{display:none;}
+  hr.divider{border:none;border-top:1px solid var(--card-border);margin:22px 0;}
+
+  .result-block{margin-bottom:18px;}
+  .result-label{
+    font-size:11px;
+    font-weight:700;
+    color:var(--text-dim);
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    margin-bottom:9px;
+  }
+
+  .digit-row{
+    display:flex;
+    gap:5px;
+    flex-wrap:wrap;
+  }
+  .digit-box{
+    position:relative;
+    width:30px;
+    height:42px;
+    background:rgba(0,0,0,0.35);
+    border:1px solid var(--card-border);
+    border-radius:8px;
+    overflow:hidden;
+    font-family:'JetBrains Mono','SF Mono',Consolas,monospace;
+    font-size:19px;
+    font-weight:700;
+    color:var(--good);
+    box-shadow:inset 0 10px 10px -8px rgba(0,0,0,0.6), inset 0 -10px 10px -8px rgba(0,0,0,0.6);
+  }
+  .digit-box.settled{
+    border-color:rgba(34,211,172,0.45);
+    box-shadow:0 0 0 2px rgba(34,211,172,0.12) inset;
+  }
+  .digit-strip{
+    position:absolute;
+    top:0;
+    left:0;
+    width:100%;
+  }
+  .digit-strip span{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    height:42px;
+  }
+  .username-strip{
+    font-family:'JetBrains Mono','SF Mono',Consolas,monospace;
+    font-size:19px;
+    font-weight:700;
+    color:var(--text);
+    background:rgba(0,0,0,0.35);
+    border:1px solid var(--card-border);
+    border-radius:8px;
+    padding:10px 14px;
+    display:inline-block;
+  }
+
+  .copy-row{
+    display:flex;
+    gap:8px;
+    margin-top:10px;
+  }
+  .copy-btn{
+    width:auto;
+    background:transparent;
+    border:1px solid var(--card-border);
+    color:var(--text-dim);
+    padding:7px 12px;
+    font-size:12px;
+    font-weight:600;
+    border-radius:8px;
+  }
+  .copy-btn:hover{border-color:var(--grad-b);color:var(--grad-b);}
+  .copy-btn.copied{border-color:var(--good);color:var(--good);}
+
+  .open-row{margin-top:6px;}
+  .btn-secondary{
+    background:rgba(255,255,255,0.06);
+    border:1px solid var(--card-border);
+    color:var(--text);
+  }
+  .btn-secondary:hover{border-color:var(--grad-b);}
+
+  .note{
+    font-size:12px;
+    color:var(--text-dim);
+    margin-top:16px;
+  }
+
+  .credit{
+    text-align:center;
+    margin-top:26px;
+    color:var(--text-dim);
+    font-size:12.5px;
+    line-height:1.7;
+  }
+  .credit .name{
+    color:var(--text);
+    font-weight:700;
+    font-size:13.5px;
+  }
+  .credit .role{color:var(--grad-b);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="banner reveal">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+    This tool generates logins for District Layyah schools only
+  </div>
+
+  <h1 class="reveal">PECTAA Login Generator</h1>
+  <p class="sub reveal">Enter a school's EMIS code and tehsil to generate its paper-generation portal login.</p>
+
+  <div class="card reveal">
+    <div class="field">
+      <label for="emis">EMIS Code</label>
+      <input type="text" id="emis" placeholder="e.g. 34567123" inputmode="numeric" autocomplete="off">
+      <div class="hint">Full EMIS code — the last 5 digits are used in the password.</div>
+    </div>
+
+    <div class="field">
+      <label for="tehsil">Tehsil</label>
+      <select id="tehsil">
+        <option value="014">Chaubara (014)</option>
+        <option value="056">Karor Lalesan (056)</option>
+        <option value="070" selected>Layyah (070)</option>
+      </select>
+    </div>
+
+    <button class="btn-primary" id="genBtn" onclick="generateCreds()">Generate Credentials</button>
+    <div class="error" id="error">Enter a valid EMIS code (numbers only, at least 5 digits).</div>
+
+    <div class="results" id="results">
+      <hr class="divider">
+
+      <div class="result-block">
+        <div class="result-label">Username</div>
+        <div class="username-strip" id="outUsername">—</div>
+        <div class="copy-row">
+          <button class="copy-btn" onclick="copyText('outUsername', this)">Copy username</button>
+        </div>
+      </div>
+
+      <div class="result-block">
+        <div class="result-label">Password</div>
+        <div class="digit-row" id="digitRow"></div>
+        <div class="copy-row">
+          <button class="copy-btn" onclick="copyText('passwordFull', this)">Copy password</button>
+        </div>
+      </div>
+
+      <div class="open-row">
+        <button class="btn-secondary" onclick="openPortal()">Open Login Page ↗</button>
+      </div>
+
+      <p class="note">Credentials are generated locally in your browser — nothing is sent anywhere.</p>
+    </div>
+  </div>
+
+  <div class="credit reveal">
+    Built by <span class="name">Sheeraz Saleem</span><br>
+    <span class="role">Assistant Education Officer</span><br>
+    Markaz Marhan Male, Layyah
+  </div>
+</div>
+
+<script>
+const DISTRICT_ID = "18";
+const PORTAL_URL = "https://term1sba27.pectaaexams.com/school/auth/login";
+const BOX_HEIGHT = 42;
+let passwordFull = "";
+
+document.addEventListener('DOMContentLoaded', () => {
+  anime.timeline({ easing: 'easeOutQuad' })
+    .add({
+      targets: '.reveal',
+      opacity: [0, 1],
+      translateY: [14, 0],
+      delay: anime.stagger(90),
+      duration: 500
+    });
+});
+
+function bump(el){
+  anime({
+    targets: el,
+    scale: [0.95, 1],
+    duration: 260,
+    easing: 'easeOutBack'
+  });
+}
+
+function generateCreds(){
+  const emisRaw = document.getElementById('emis').value.trim();
+  const tehsilId = document.getElementById('tehsil').value;
+  const errorEl = document.getElementById('error');
+  const resultsEl = document.getElementById('results');
+  const genBtn = document.getElementById('genBtn');
+
+  bump(genBtn);
+
+  if(!/^\d{5,}$/.test(emisRaw)){
+    errorEl.style.display = 'block';
+    resultsEl.style.display = 'none';
+    anime({ targets: '#emis', translateX: [-6, 6, -4, 4, 0], duration: 350, easing: 'easeInOutSine' });
+    return;
+  }
+  errorEl.style.display = 'none';
+
+  const last5 = emisRaw.slice(-5);
+  const password = last5 + DISTRICT_ID + tehsilId;
+  const username = emisRaw;
+  passwordFull = password;
+
+  const wasHidden = resultsEl.style.display !== 'block';
+  document.getElementById('outUsername').textContent = username;
+  resultsEl.style.display = 'block';
+
+  if(wasHidden){
+    anime({ targets: resultsEl, opacity: [0, 1], translateY: [-8, 0], duration: 400, easing: 'easeOutQuad' });
+  }
+
+  rollPassword(password);
+}
+
+function rollPassword(password){
+  const row = document.getElementById('digitRow');
+  row.innerHTML = '';
+  const digits = password.split('');
+
+  digits.forEach((digit, i) => {
+    const box = document.createElement('div');
+    box.className = 'digit-box';
+
+    // Build a strip: several full 0-9 cycles ending on the target digit,
+    // so the animation looks like it's spinning up before landing.
+    const cycles = 3;
+    let sequence = [];
+    for(let c = 0; c < cycles; c++){
+      for(let d = 0; d <= 9; d++) sequence.push(d);
+    }
+    sequence.push(Number(digit));
+
+    const strip = document.createElement('div');
+    strip.className = 'digit-strip';
+    strip.innerHTML = sequence.map(n => `<span>${n}</span>`).join('');
+    box.appendChild(strip);
+    row.appendChild(box);
+
+    const finalOffset = -(sequence.length - 1) * BOX_HEIGHT;
+
+    anime({
+      targets: strip,
+      translateY: [0, finalOffset],
+      duration: 900 + i * 130,
+      delay: i * 70,
+      easing: 'easeInOutCubic',
+      complete: () => {
+        box.classList.add('settled');
+        bump(box);
+      }
+    });
+  });
+}
+
+function copyText(source, btn){
+  const text = source === 'passwordFull' ? passwordFull : document.getElementById(source).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    bump(btn);
+    const original = btn.textContent;
+    btn.textContent = 'Copied';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = original; btn.classList.remove('copied'); }, 1200);
+  });
+}
+
+function openPortal(){
+  bump(document.querySelector('.btn-secondary'));
+  window.open(PORTAL_URL, '_blank');
+}
+</script>
+</body>
+</html>
