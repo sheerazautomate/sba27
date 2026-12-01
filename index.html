@@ -339,6 +339,27 @@
     .btn-cta .shine{display:none;}
   }
 
+  /* One-time auto-fill setup (bookmarklet) */
+  .autofill{margin-top:14px;font-size:12.5px;color:var(--text-dim);}
+  .autofill summary{
+    cursor:pointer;color:var(--text);font-weight:600;
+    display:flex;align-items:center;gap:7px;list-style:none;
+  }
+  .autofill summary::-webkit-details-marker{display:none;}
+  .autofill summary::before{content:'▸';color:var(--grad-b);transition:transform .15s ease;}
+  .autofill[open] summary::before{transform:rotate(90deg);}
+  .autofill ol{margin:10px 0 0;padding-left:18px;line-height:1.7;}
+  .autofill li{margin-bottom:4px;}
+  .autofill .small{font-size:11.5px;margin-top:8px;}
+  .bookmarklet{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:6px 11px;border-radius:8px;
+    border:1px dashed rgba(34,211,200,0.6);
+    color:var(--grad-b);background:rgba(34,211,200,0.08);
+    font-weight:700;text-decoration:none;cursor:grab;
+  }
+  .bookmarklet:hover{background:rgba(34,211,200,0.16);}
+
   .note{
     font-size:12px;
     color:var(--text-dim);
@@ -436,6 +457,17 @@
         </button>
       </div>
 
+      <details class="autofill">
+        <summary>Auto-fill the portal login (one-time setup, computer only)</summary>
+        <ol>
+          <li>Drag this button to your browser's bookmarks bar (press <b>Ctrl+Shift+B</b> if the bar is hidden):
+            <a class="bookmarklet" id="bm" href="#" title="Drag me to the bookmarks bar">⚡ PECTAA Auto-Login</a></li>
+          <li>Here, click <b>CLICK HERE TO GENERATE PAPERS</b> — the portal opens with this school's login attached to it.</li>
+          <li>On the portal page, press the <b>PECTAA Auto-Login</b> bookmark: username and password are filled in and <i>Sign In</i> is pressed for you.</li>
+        </ol>
+        <p class="small">Works in Chrome, Edge and Firefox on a computer. If the portal ignores the bookmark, copy/paste as before — nothing is sent anywhere until you press Sign In on the portal itself.</p>
+      </details>
+
       <p class="note">Credentials are generated locally in your browser — your EMIS code and password never leave this device. Only a salted hash of the code is sent to the public counter, so each school is counted once.</p>
     </div>
   </div>
@@ -452,6 +484,7 @@ const DISTRICT_ID = "18";
 const PORTAL_URL = "https://term2sba27.pectaaexams.com/school/auth/login";
 const BOX_HEIGHT = 42;
 let passwordFull = "";
+let currentUsername = "";
 
 /* ------------------------------------------------------------------
    Public "schools helped" counter
@@ -688,6 +721,7 @@ document.addEventListener('DOMContentLoaded', () => {
       duration: 500
     });
   initCounter();
+  initBookmarklet();
 });
 
 function bump(el){
@@ -720,6 +754,7 @@ function generateCreds(){
   const password = last5 + DISTRICT_ID + tehsilId;
   const username = emisRaw;
   passwordFull = password;
+  currentUsername = username;
   tallySchool(emisRaw, tehsilId);   // fire-and-forget; never delays the result
 
   const tehsilSelect = document.getElementById('tehsil');
@@ -802,9 +837,58 @@ function buildWhatsAppLink(emis, tehsilName, username, password){
   return 'https://wa.me/?text=' + encodeURIComponent(lines.join('\n'));
 }
 
+// The portal can't accept a login from here (its form needs a per-session CSRF
+// token), so instead we open the portal in a tab *named* with this school's
+// login. A bookmarklet pressed on the portal page reads window.name, fills the
+// form and signs in — see pectaaAutoFill() below.
 function openPortal(){
   bump(document.querySelector('.btn-cta'));
-  window.open(PORTAL_URL, '_blank');
+  let target = '_blank';
+  if(currentUsername && passwordFull){
+    try{ target = 'SBA27:' + btoa(JSON.stringify({ u: currentUsername, p: passwordFull })); }catch(e){ /* fall back to a plain new tab */ }
+  }
+  const tab = window.open(PORTAL_URL, target);
+  if(tab) tab.opener = null;   // don't let the opened page steer this tab
+}
+
+// Self-contained: this function's source becomes the bookmarklet
+// ("javascript:" link), so it must not reference anything outside itself.
+function pectaaAutoFill(){
+  var help = function(){
+    alert('Press "CLICK HERE TO GENERATE PAPERS" on the generator first (it opens the portal with the login attached), then press this bookmark here.');
+  };
+  var fill = function(u, p){
+    var a = document.getElementById('name'), b = document.getElementById('password');
+    if(!a || !b){ alert('Open the PECTAA school login page first, then press this bookmark.'); return; }
+    a.value = u; b.value = p;
+    [a, b].forEach(function(el){
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    var s = document.getElementById('submit');
+    if(s){ s.click(); } else if(a.form){ a.form.submit(); }
+  };
+  var run = function(u, p){
+    if(!u || !p){
+      if(!document.getElementById('name')){ alert('Open the PECTAA school login page first, then press this bookmark.'); return; }
+      // Portal tab was opened some other way — ask for the code and derive the password.
+      u = (prompt('EMIS code (8 digits)') || '').trim();
+      var t = (prompt('Tehsil code:  014 = Chaubara,  056 = Karor Lalesan,  070 = Layyah') || '').trim();
+      if(!/^\d{8}$/.test(u) || !/^\d{3}$/.test(t)){ alert('Enter an 8-digit EMIS code and a 3-digit tehsil code.'); return; }
+      p = u.slice(-5) + '18' + t;
+    }
+    fill(u, p);
+  };
+  var n = window.name || '';
+  if(n.indexOf('SBA27:') === 0){
+    try{ var d = JSON.parse(atob(n.slice(6))); run(d.u, d.p); return; }catch(e){ /* fall through */ }
+  }
+  run();
+}
+
+function initBookmarklet(){
+  const link = document.getElementById('bm');
+  if(link) link.href = 'javascript:' + encodeURIComponent('(' + pectaaAutoFill.toString() + ')()');
 }
 </script>
 </body>
