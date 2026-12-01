@@ -114,6 +114,32 @@
   }
   .stat.offline .stat-caption{color:var(--warn-text);}
   .stat.offline .stat-icon{color:var(--warn-text);}
+  .stat.offline .stat-tehsils{display:none;}
+
+  .stat-tehsils{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;}
+  .stat-tehsils:empty{display:none;}
+  .chip{
+    display:inline-flex;align-items:baseline;gap:5px;
+    font-size:11px;color:var(--text-dim);
+    background:rgba(255,255,255,0.05);
+    border:1px solid var(--card-border);
+    border-radius:999px;padding:2px 9px;white-space:nowrap;
+  }
+  .chip b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums;}
+
+  .open-row{margin-top:6px;display:grid;gap:8px;}
+  .btn-whatsapp{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    width:100%;padding:12px 16px;border-radius:11px;
+    font-family:inherit;font-size:14px;font-weight:700;
+    text-decoration:none;cursor:pointer;
+    background:rgba(37,211,102,0.12);
+    border:1px solid rgba(37,211,102,0.45);
+    color:#7af0b2;
+    transition:background .15s ease,border-color .15s ease;
+  }
+  .btn-whatsapp:hover{background:rgba(37,211,102,0.2);border-color:#25d366;}
+  .btn-whatsapp svg{flex:0 0 auto;}
 
   .card{
     background:var(--card);
@@ -265,7 +291,6 @@
   .copy-btn:hover{border-color:var(--grad-b);color:var(--grad-b);}
   .copy-btn.copied{border-color:var(--good);color:var(--good);}
 
-  .open-row{margin-top:6px;}
   .btn-secondary{
     background:rgba(255,255,255,0.06);
     border:1px solid var(--card-border);
@@ -315,6 +340,7 @@
         <span class="stat-unit" id="statUnit">schools</span>
       </div>
       <div class="stat-caption" id="statCaption" aria-live="polite">Loading public count…</div>
+      <div class="stat-tehsils" id="statTehsils"></div>
     </div>
   </div>
 
@@ -322,7 +348,7 @@
     <div class="field">
       <label for="emis">EMIS Code</label>
       <input type="text" id="emis" placeholder="e.g. 34567123" inputmode="numeric" autocomplete="off">
-      <div class="hint">Full EMIS code — the last 5 digits are used in the password.</div>
+      <div class="hint">Full 8-digit EMIS code — the last 5 digits are used in the password.</div>
     </div>
 
     <div class="field">
@@ -335,7 +361,7 @@
     </div>
 
     <button class="btn-primary" id="genBtn" onclick="generateCreds()">Generate Credentials</button>
-    <div class="error" id="error">Enter a valid EMIS code (numbers only, at least 5 digits).</div>
+    <div class="error" id="error">Enter a valid EMIS code — exactly 8 digits, numbers only.</div>
 
     <div class="results" id="results">
       <hr class="divider">
@@ -357,6 +383,10 @@
       </div>
 
       <div class="open-row">
+        <a class="btn-whatsapp" id="waBtn" href="#" target="_blank" rel="noopener" onclick="bump(this)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg>
+          Share on WhatsApp
+        </a>
         <button class="btn-secondary" onclick="openPortal()">Open Login Page ↗</button>
       </div>
 
@@ -388,24 +418,37 @@ let passwordFull = "";
 const COUNTER_API = 'https://abacus.jasoncameron.dev';
 const COUNTER_NS  = 'sheerazautomate.github.io-sba27';
 const COUNTER_TOTAL_KEY = 'schools-total';
+const TEHSILS = { '014': 'Chaubara', '056': 'Karor Lalesan', '070': 'Layyah' };   // code → label (per-tehsil counters)
 const HASH_SALT  = 'sba27-layyah:';
 const LS_SEEN    = 'sba27.seenSchools';
 const LS_PENDING = 'sba27.pendingSync';
-const FLUSH_BATCH = 8;   // per pass — stays well under the API's 30 requests / 10 s limit
+const FLUSH_BATCH = 6;   // schools per pass (≤ 3 requests each) — stays well under the API's 30 requests / 10 s limit
 
 let remoteTotal = null;    // last known public total (null until the first successful lookup)
+const tehsilCounts = {};   // code → last known count for that tehsil
 let counterOnline = false; // did the most recent API call succeed?
 let counterReady = false;  // true once the first lookup has finished
 let statValue = null;      // number currently on screen
 let statStatusUntil = 0;   // a status message is shown until this timestamp
 const localSeen = new Set(loadSet(LS_SEEN));
-const pendingSync = new Set(loadSet(LS_PENDING));
+const pendingSync = loadPending();   // Map: school hash → tehsil code (null if unknown)
 
 function loadSet(key){
   try{ return JSON.parse(localStorage.getItem(key) || '[]'); }catch(e){ return []; }
 }
 function saveSet(key, set){
   try{ localStorage.setItem(key, JSON.stringify([...set])); }catch(e){ /* storage blocked */ }
+}
+// Older versions stored a plain array of hashes — accept both shapes.
+function loadPending(){
+  const raw = loadSet(LS_PENDING);
+  const map = new Map();
+  if(Array.isArray(raw)) raw.forEach(h => map.set(h, null));
+  else if(raw && typeof raw === 'object') Object.entries(raw).forEach(([h, t]) => map.set(h, t));
+  return map;
+}
+function savePending(){
+  try{ localStorage.setItem(LS_PENDING, JSON.stringify(Object.fromEntries(pendingSync))); }catch(e){ /* storage blocked */ }
 }
 function fmt(n){ return new Intl.NumberFormat('en-US').format(n); }
 
@@ -477,10 +520,24 @@ function renderStat(){
 
   const value = offline ? localSeen.size : remoteTotal;
   document.getElementById('statUnit').textContent = value === 1 ? 'school' : 'schools';
+  renderTehsilChips(offline);
   if(value === statValue) return;
   setStatNumber(value, statValue === null ? 0 : statValue);
   if(statValue !== null && value > statValue && typeof anime !== 'undefined') bump(document.getElementById('statCount'));
   statValue = value;
+}
+
+// "Chaubara 3 · Karor Lalesan 5 · Layyah 12" — only what we actually know.
+function renderTehsilChips(offline){
+  const row = document.getElementById('statTehsils');
+  if(offline){
+    row.innerHTML = '';
+    return;
+  }
+  row.innerHTML = Object.entries(TEHSILS)
+    .filter(([code]) => typeof tehsilCounts[code] === 'number')
+    .map(([code, label]) => `<span class="chip"><b>${fmt(tehsilCounts[code])}</b>${label}</span>`)
+    .join('');
 }
 
 function flashStatus(msg){
@@ -491,31 +548,48 @@ function flashStatus(msg){
   setTimeout(renderStat, 4100);
 }
 
-async function refreshTotal(){
-  try{
-    const v = await counterGet(`get/${COUNTER_NS}/${COUNTER_TOTAL_KEY}`);
-    remoteTotal = v === null ? 0 : v;
-  }catch(e){ /* stay with whatever we knew; counterOnline is now false */ }
+async function refreshCounts(){
+  // Total first, then the three tehsil counters in parallel. A 404 means
+  // "nobody yet" and reads as 0.
+  const lookups = [
+    COUNTER_TOTAL_KEY,
+    ...Object.keys(TEHSILS).map(code => `tehsil-${code}`)
+  ].map(key => counterGet(`get/${COUNTER_NS}/${key}`));
+  const results = await Promise.allSettled(lookups);
+  counterOnline = results.some(r => r.status === 'fulfilled');
+  if(counterOnline){
+    const read = i => results[i].status === 'fulfilled' ? (results[i].value || 0) : null;
+    const total = read(0);
+    if(total !== null) remoteTotal = total;
+    Object.keys(TEHSILS).forEach((code, i) => {
+      const v = read(i + 1);
+      if(v !== null) tehsilCounts[code] = v;
+    });
+  }
   counterReady = true;
   renderStat();
 }
 
 // Reports every school generated on this device but not yet confirmed by
 // the public counter. A school's key is created on its very first hit
-// (value 1) — that is the moment the total goes up by one.
+// (value 1) — that is the moment the total (and its tehsil) goes up by one.
 async function flushPending(){
   if(!counterOnline || remoteTotal === null || pendingSync.size === 0) return false;
   let added = 0;
-  for(const hash of [...pendingSync].slice(0, FLUSH_BATCH)){
+  for(const [hash, tehsil] of [...pendingSync.entries()].slice(0, FLUSH_BATCH)){
     try{
       const hits = await counterGet(`hit/${COUNTER_NS}/school-${hash}`);
       if(hits === 1){
         const total = await counterGet(`hit/${COUNTER_NS}/${COUNTER_TOTAL_KEY}`);
         if(typeof total === 'number') remoteTotal = total;
+        if(TEHSILS[tehsil]){
+          const t = await counterGet(`hit/${COUNTER_NS}/tehsil-${tehsil}`);
+          if(typeof t === 'number') tehsilCounts[tehsil] = t;
+        }
         added++;
       }
       pendingSync.delete(hash);
-      saveSet(LS_PENDING, pendingSync);
+      savePending();
     }catch(e){ break; }   // offline or rate-limited — retry the rest later
   }
   renderStat();
@@ -523,27 +597,39 @@ async function flushPending(){
 }
 
 const OFFLINE_MSG = '📴 Saved on this device — it will sync when back online';
+const RETRY_DELAY_MS = 15000;
+let retryTimer = null;
 
-async function tallySchool(emis){
+// A dropped request doesn't fire the browser's "online" event, so give the
+// sync another go on its own a little later (no-op if still offline).
+function scheduleRetry(){
+  if(retryTimer) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if(pendingSync.size) refreshCounts().then(flushPending);
+  }, RETRY_DELAY_MS);
+}
+
+async function tallySchool(emis, tehsil){
   const hash = await schoolHash(emis);
   const knownHere = localSeen.has(hash);
   if(!knownHere){
     localSeen.add(hash);    saveSet(LS_SEEN, localSeen);
-    pendingSync.add(hash);  saveSet(LS_PENDING, pendingSync);
+    pendingSync.set(hash, tehsil || null);  savePending();
   }
-  if(!counterOnline || remoteTotal === null) await refreshTotal();
-  if(!counterOnline){ flashStatus(OFFLINE_MSG); renderStat(); return; }
+  if(!counterOnline || remoteTotal === null) await refreshCounts();
+  if(!counterOnline){ flashStatus(OFFLINE_MSG); renderStat(); scheduleRetry(); return; }
 
   const added = await flushPending();
-  if(!counterOnline){ flashStatus(OFFLINE_MSG); renderStat(); return; }
+  if(!counterOnline){ flashStatus(OFFLINE_MSG); renderStat(); scheduleRetry(); return; }
   flashStatus(added ? '🎉 Counted — this school just joined the total' : '✓ This school was already counted');
   renderStat();
 }
 
 function initCounter(){
   renderStat();
-  refreshTotal().then(flushPending);
-  window.addEventListener('online', () => refreshTotal().then(flushPending));
+  refreshCounts().then(flushPending);
+  window.addEventListener('online', () => refreshCounts().then(flushPending));
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -576,7 +662,7 @@ function generateCreds(){
 
   bump(genBtn);
 
-  if(!/^\d{5,}$/.test(emisRaw)){
+  if(!/^\d{8}$/.test(emisRaw)){
     errorEl.style.display = 'block';
     resultsEl.style.display = 'none';
     anime({ targets: '#emis', translateX: [-6, 6, -4, 4, 0], duration: 350, easing: 'easeInOutSine' });
@@ -588,7 +674,11 @@ function generateCreds(){
   const password = last5 + DISTRICT_ID + tehsilId;
   const username = emisRaw;
   passwordFull = password;
-  tallySchool(emisRaw);   // fire-and-forget; never delays the result
+  tallySchool(emisRaw, tehsilId);   // fire-and-forget; never delays the result
+
+  const tehsilSelect = document.getElementById('tehsil');
+  const tehsilName = tehsilSelect.options[tehsilSelect.selectedIndex].text.replace(/\s*\(\d+\)\s*$/, '');
+  document.getElementById('waBtn').href = buildWhatsAppLink(emisRaw, tehsilName, username, password);
 
   const wasHidden = resultsEl.style.display !== 'block';
   document.getElementById('outUsername').textContent = username;
@@ -650,6 +740,20 @@ function copyText(source, btn){
     btn.classList.add('copied');
     setTimeout(() => { btn.textContent = original; btn.classList.remove('copied'); }, 1200);
   });
+}
+
+// Opens WhatsApp with a ready-to-send message; without a phone number
+// wa.me lets the user pick the contact (works for the app and WhatsApp Web).
+function buildWhatsAppLink(emis, tehsilName, username, password){
+  const lines = [
+    '*PECTAA Login — District Layyah*',
+    `Tehsil: ${tehsilName}`,
+    `EMIS: ${emis}`,
+    `Username: ${username}`,
+    `Password: ${password}`,
+    `Portal: ${PORTAL_URL}`
+  ];
+  return 'https://wa.me/?text=' + encodeURIComponent(lines.join('\n'));
 }
 
 function openPortal(){
