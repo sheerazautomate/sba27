@@ -410,7 +410,7 @@
     <div class="field">
       <label for="emis">EMIS Code</label>
       <input type="text" id="emis" placeholder="e.g. 34567123" inputmode="numeric" autocomplete="off">
-      <div class="hint">Full 8-digit EMIS code — the last 5 digits are used in the password.</div>
+      <div class="hint">Full 8-digit EMIS code — password format: district code + tehsil code + last 5 EMIS digits.</div>
     </div>
 
     <div class="field">
@@ -751,7 +751,7 @@ function generateCreds(){
   errorEl.style.display = 'none';
 
   const last5 = emisRaw.slice(-5);
-  const password = last5 + DISTRICT_ID + tehsilId;
+  const password = DISTRICT_ID + tehsilId + last5;
   const username = emisRaw;
   passwordFull = password;
   currentUsername = username;
@@ -875,7 +875,7 @@ function pectaaAutoFill(){
       u = (prompt('EMIS code (8 digits)') || '').trim();
       var t = (prompt('Tehsil code:  014 = Chaubara,  056 = Karor Lalesan,  070 = Layyah') || '').trim();
       if(!/^\d{8}$/.test(u) || !/^\d{3}$/.test(t)){ alert('Enter an 8-digit EMIS code and a 3-digit tehsil code.'); return; }
-      p = u.slice(-5) + '18' + t;
+      p = '18' + t + u.slice(-5);
     }
     fill(u, p);
   };
