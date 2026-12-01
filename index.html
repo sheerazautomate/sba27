@@ -67,9 +67,53 @@
   .sub{
     color:var(--text-dim);
     font-size:14px;
-    margin:0 0 26px 0;
+    margin:0 0 22px 0;
     max-width:40ch;
   }
+
+  /* Public "schools helped" counter */
+  .stat{
+    display:flex;
+    align-items:center;
+    gap:13px;
+    background:var(--card);
+    border:1px solid var(--card-border);
+    backdrop-filter:blur(14px);
+    border-radius:14px;
+    padding:12px 16px;
+    margin-bottom:18px;
+  }
+  .stat-icon{
+    flex:0 0 auto;
+    width:38px;height:38px;
+    border-radius:10px;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg, rgba(124,92,255,0.28), rgba(34,211,200,0.28));
+    color:var(--grad-b);
+  }
+  .stat-body{min-width:0;flex:1 1 auto;}
+  .stat-row{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;}
+  .stat-number{
+    display:inline-block;
+    font-size:22px;
+    font-weight:800;
+    letter-spacing:-0.02em;
+    line-height:1.1;
+    font-variant-numeric:tabular-nums;
+    background:linear-gradient(100deg,#ffffff 30%, var(--grad-b));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  .stat-unit{font-size:13px;font-weight:600;color:var(--text-dim);}
+  .stat-caption{font-size:12px;color:var(--text-dim);margin-top:2px;min-height:15px;}
+  .stat-caption.status{color:var(--good);}
+  .stat.offline .stat-number{
+    background:none;
+    color:var(--warn-text);
+  }
+  .stat.offline .stat-caption{color:var(--warn-text);}
+  .stat.offline .stat-icon{color:var(--warn-text);}
 
   .card{
     background:var(--card);
@@ -261,6 +305,19 @@
   <h1 class="reveal">PECTAA Login Generator</h1>
   <p class="sub reveal">Enter a school's EMIS code and tehsil to generate its paper-generation portal login.</p>
 
+  <div class="stat reveal" id="statBadge">
+    <div class="stat-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>
+    </div>
+    <div class="stat-body">
+      <div class="stat-row">
+        <span class="stat-number" id="statCount">—</span>
+        <span class="stat-unit" id="statUnit">schools</span>
+      </div>
+      <div class="stat-caption" id="statCaption" aria-live="polite">Loading public count…</div>
+    </div>
+  </div>
+
   <div class="card reveal">
     <div class="field">
       <label for="emis">EMIS Code</label>
@@ -303,7 +360,7 @@
         <button class="btn-secondary" onclick="openPortal()">Open Login Page ↗</button>
       </div>
 
-      <p class="note">Credentials are generated locally in your browser — nothing is sent anywhere.</p>
+      <p class="note">Credentials are generated locally in your browser — your EMIS code and password never leave this device. Only a salted hash of the code is sent to the public counter, so each school is counted once.</p>
     </div>
   </div>
 
@@ -320,6 +377,175 @@ const PORTAL_URL = "https://term2sba27.pectaaexams.com/school/auth/login";
 const BOX_HEIGHT = 42;
 let passwordFull = "";
 
+/* ------------------------------------------------------------------
+   Public "schools helped" counter
+   This is a static page, so the shared number lives in a free counter
+   API (Abacus). Only a salted hash of the EMIS code is sent — never
+   the code itself or the password — which is enough to count every
+   school once across all visitors. Offline it keeps counting on this
+   device and syncs the missing schools when the connection returns.
+------------------------------------------------------------------- */
+const COUNTER_API = 'https://abacus.jasoncameron.dev';
+const COUNTER_NS  = 'sheerazautomate.github.io-sba27';
+const COUNTER_TOTAL_KEY = 'schools-total';
+const HASH_SALT  = 'sba27-layyah:';
+const LS_SEEN    = 'sba27.seenSchools';
+const LS_PENDING = 'sba27.pendingSync';
+const FLUSH_BATCH = 8;   // per pass — stays well under the API's 30 requests / 10 s limit
+
+let remoteTotal = null;    // last known public total (null until the first successful lookup)
+let counterOnline = false; // did the most recent API call succeed?
+let counterReady = false;  // true once the first lookup has finished
+let statValue = null;      // number currently on screen
+let statStatusUntil = 0;   // a status message is shown until this timestamp
+const localSeen = new Set(loadSet(LS_SEEN));
+const pendingSync = new Set(loadSet(LS_PENDING));
+
+function loadSet(key){
+  try{ return JSON.parse(localStorage.getItem(key) || '[]'); }catch(e){ return []; }
+}
+function saveSet(key, set){
+  try{ localStorage.setItem(key, JSON.stringify([...set])); }catch(e){ /* storage blocked */ }
+}
+function fmt(n){ return new Intl.NumberFormat('en-US').format(n); }
+
+// Stable, non-reversible id for a school. SHA-256 where available (https),
+// FNV-1a fallback for plain-http origins that have no SubtleCrypto.
+async function schoolHash(emis){
+  const text = HASH_SALT + emis;
+  if(window.crypto && crypto.subtle){
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  }
+  let a = 0x811c9dc5, b = 0x01000193;
+  for(let i = 0; i < text.length; i++){
+    a = Math.imul(a ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    b = Math.imul(b ^ text.charCodeAt(i), 0x811c9dc5) >>> 0;
+  }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
+
+async function counterGet(path){
+  try{
+    if(!navigator.onLine) throw new Error('offline');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(`${COUNTER_API}/${path}`, { signal: ctrl.signal });
+    clearTimeout(timer);
+    counterOnline = true;                            // we reached the API
+    if(res.status === 404) return null;              // key not created yet
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    return (await res.json()).value;
+  }catch(e){
+    counterOnline = false;
+    throw e;
+  }
+}
+
+function setStatNumber(value, from){
+  const el = document.getElementById('statCount');
+  if(from === undefined || from === value || typeof anime === 'undefined'){
+    el.textContent = fmt(value);
+    return;
+  }
+  const o = { n: from };
+  anime({
+    targets: o, n: value, duration: 900, easing: 'easeOutExpo',
+    update: () => { el.textContent = fmt(Math.round(o.n)); },
+    complete: () => { el.textContent = fmt(value); }
+  });
+}
+
+function renderStat(){
+  const badge = document.getElementById('statBadge');
+  const caption = document.getElementById('statCaption');
+  const offline = !counterOnline || remoteTotal === null;
+
+  if(!counterReady){
+    document.getElementById('statCount').textContent = '—';
+    caption.textContent = 'Loading public count…';
+    return;
+  }
+
+  badge.classList.toggle('offline', offline);
+  if(Date.now() > statStatusUntil){
+    caption.classList.remove('status');
+    caption.textContent = offline
+      ? 'on this device — reconnect to sync the public total'
+      : 'generated their login with this tool';
+  }
+
+  const value = offline ? localSeen.size : remoteTotal;
+  document.getElementById('statUnit').textContent = value === 1 ? 'school' : 'schools';
+  if(value === statValue) return;
+  setStatNumber(value, statValue === null ? 0 : statValue);
+  if(statValue !== null && value > statValue && typeof anime !== 'undefined') bump(document.getElementById('statCount'));
+  statValue = value;
+}
+
+function flashStatus(msg){
+  const caption = document.getElementById('statCaption');
+  caption.textContent = msg;
+  caption.classList.add('status');
+  statStatusUntil = Date.now() + 4000;
+  setTimeout(renderStat, 4100);
+}
+
+async function refreshTotal(){
+  try{
+    const v = await counterGet(`get/${COUNTER_NS}/${COUNTER_TOTAL_KEY}`);
+    remoteTotal = v === null ? 0 : v;
+  }catch(e){ /* stay with whatever we knew; counterOnline is now false */ }
+  counterReady = true;
+  renderStat();
+}
+
+// Reports every school generated on this device but not yet confirmed by
+// the public counter. A school's key is created on its very first hit
+// (value 1) — that is the moment the total goes up by one.
+async function flushPending(){
+  if(!counterOnline || remoteTotal === null || pendingSync.size === 0) return false;
+  let added = 0;
+  for(const hash of [...pendingSync].slice(0, FLUSH_BATCH)){
+    try{
+      const hits = await counterGet(`hit/${COUNTER_NS}/school-${hash}`);
+      if(hits === 1){
+        const total = await counterGet(`hit/${COUNTER_NS}/${COUNTER_TOTAL_KEY}`);
+        if(typeof total === 'number') remoteTotal = total;
+        added++;
+      }
+      pendingSync.delete(hash);
+      saveSet(LS_PENDING, pendingSync);
+    }catch(e){ break; }   // offline or rate-limited — retry the rest later
+  }
+  renderStat();
+  return added > 0;
+}
+
+const OFFLINE_MSG = '📴 Saved on this device — it will sync when back online';
+
+async function tallySchool(emis){
+  const hash = await schoolHash(emis);
+  const knownHere = localSeen.has(hash);
+  if(!knownHere){
+    localSeen.add(hash);    saveSet(LS_SEEN, localSeen);
+    pendingSync.add(hash);  saveSet(LS_PENDING, pendingSync);
+  }
+  if(!counterOnline || remoteTotal === null) await refreshTotal();
+  if(!counterOnline){ flashStatus(OFFLINE_MSG); renderStat(); return; }
+
+  const added = await flushPending();
+  if(!counterOnline){ flashStatus(OFFLINE_MSG); renderStat(); return; }
+  flashStatus(added ? '🎉 Counted — this school just joined the total' : '✓ This school was already counted');
+  renderStat();
+}
+
+function initCounter(){
+  renderStat();
+  refreshTotal().then(flushPending);
+  window.addEventListener('online', () => refreshTotal().then(flushPending));
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   anime.timeline({ easing: 'easeOutQuad' })
     .add({
@@ -329,6 +555,7 @@ document.addEventListener('DOMContentLoaded', () => {
       delay: anime.stagger(90),
       duration: 500
     });
+  initCounter();
 });
 
 function bump(el){
@@ -361,6 +588,7 @@ function generateCreds(){
   const password = last5 + DISTRICT_ID + tehsilId;
   const username = emisRaw;
   passwordFull = password;
+  tallySchool(emisRaw);   // fire-and-forget; never delays the result
 
   const wasHidden = resultsEl.style.display !== 'block';
   document.getElementById('outUsername').textContent = username;
